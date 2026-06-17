@@ -1,0 +1,20 @@
+name: legado
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: 打包工作
+    runs-on: ubuntu-22.04
+    steps:
+      - name: git clone code
+        run: |
+          git clone https://github.com/akebiggfgjk/legado-source-generator.git
+          cd legado-source-generator
+          git checkout main
+
+  
+    
