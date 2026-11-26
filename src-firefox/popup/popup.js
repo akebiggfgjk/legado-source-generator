@@ -1,34 +1,44 @@
 const RULE_TYPE_ORDER = ['search', 'explore', 'bookInfo', 'toc', 'content'];
 
+const LIST_FIELD_KEYS = ['bookList', 'chapterList'];
+const LIST_SCOPED_FIELDS = {
+  explore: ['name', 'author', 'kind', 'wordCount', 'lastChapter', 'intro', 'coverUrl', 'bookUrl'],
+  search: ['name', 'author', 'kind', 'wordCount', 'lastChapter', 'intro', 'coverUrl', 'bookUrl', 'checkKeyWord'],
+  toc: ['chapterName', 'chapterUrl', 'isVolume', 'updateTime', 'isVip', 'isPay']
+};
+const DEBUG_PREFIX = '<js>java.log("输入:" + result);</js>';
+const NEXT_PAGE_QUICK_INSERT_RULE = 'text.下一页@href';
+const NEXT_PAGE_QUICK_INSERT_FIELDS = ['nextTocUrl', 'nextContentUrl'];
+
 const RULE_TYPES = {
   explore: {
     label: '发现页',
     fields: [
-      { key: 'bookList', label: '书籍列表', required: true },
-      { key: 'name', label: '书名', required: true },
+      { key: 'bookList', label: '书籍列表', required: false },
+      { key: 'name', label: '书名', required: false },
       { key: 'author', label: '作者', required: false },
       { key: 'kind', label: '分类', required: false },
       { key: 'wordCount', label: '字数', required: false },
       { key: 'lastChapter', label: '最新章节', required: false },
       { key: 'intro', label: '简介', required: false },
       { key: 'coverUrl', label: '封面URL', required: false },
-      { key: 'bookUrl', label: '详情页URL', required: true },
-    ],
+      { key: 'bookUrl', label: '详情页URL', required: false }
+    ]
   },
   search: {
     label: '搜索页',
     fields: [
-      { key: 'bookList', label: '书籍列表', required: true },
-      { key: 'name', label: '书名', required: true },
+      { key: 'bookList', label: '书籍列表', required: false },
+      { key: 'name', label: '书名', required: false },
       { key: 'author', label: '作者', required: false },
       { key: 'kind', label: '分类', required: false },
       { key: 'wordCount', label: '字数', required: false },
       { key: 'lastChapter', label: '最新章节', required: false },
       { key: 'intro', label: '简介', required: false },
       { key: 'coverUrl', label: '封面URL', required: false },
-      { key: 'bookUrl', label: '详情页URL', required: true },
-      { key: 'checkKeyWord', label: '校验关键词', required: false },
-    ],
+      { key: 'bookUrl', label: '详情页URL', required: false },
+      { key: 'checkKeyWord', label: '校验关键词', required: false }
+    ]
   },
   bookInfo: {
     label: '详情页',
@@ -40,32 +50,32 @@ const RULE_TYPES = {
       { key: 'lastChapter', label: '最新章节', required: false },
       { key: 'intro', label: '简介', required: false },
       { key: 'coverUrl', label: '封面URL', required: false },
-      { key: 'tocUrl', label: '目录链接', required: true },
-    ],
+      { key: 'tocUrl', label: '目录链接', required: false }
+    ]
   },
   toc: {
     label: '目录页',
     fields: [
-      { key: 'chapterList', label: '目录列表', required: true },
-      { key: 'chapterName', label: '章节名称', required: true },
-      { key: 'chapterUrl', label: '章节链接', required: true },
+      { key: 'chapterList', label: '目录列表', required: false },
+      { key: 'chapterName', label: '章节名称', required: false },
+      { key: 'chapterUrl', label: '章节链接', required: false },
       { key: 'isVolume', label: '卷名标识', required: false },
       { key: 'updateTime', label: '更新时间', required: false },
       { key: 'isVip', label: 'VIP标识', required: false },
       { key: 'isPay', label: '付费标识', required: false },
-      { key: 'nextTocUrl', label: '下一页目录', required: false },
-    ],
+      { key: 'nextTocUrl', label: '下一页目录', required: false }
+    ]
   },
   content: {
     label: '正文页',
     fields: [
-      { key: 'content', label: '正文内容', required: true },
+      { key: 'content', label: '正文内容', required: false },
       { key: 'subContent', label: '后续正文', required: false },
       { key: 'title', label: '章节标题', required: false },
       { key: 'nextContentUrl', label: '下一页正文', required: false },
-      { key: 'webJs', label: '脚本注入', required: false },
-    ],
-  },
+      { key: 'webJs', label: '脚本注入', required: false }
+    ]
+  }
 };
 
 const DEFAULT_STATE = Object.freeze({
@@ -76,7 +86,7 @@ const DEFAULT_STATE = Object.freeze({
     search: { currentStep: 0, fields: {}, fieldStates: {}, bookListSelector: null },
     bookInfo: { currentStep: 0, fields: {}, fieldStates: {}, bookListSelector: null },
     toc: { currentStep: 0, fields: {}, fieldStates: {}, bookListSelector: null },
-    content: { currentStep: 0, fields: {}, fieldStates: {}, bookListSelector: null },
+    content: { currentStep: 0, fields: {}, fieldStates: {}, bookListSelector: null }
   },
   exploreUrl: '',
   searchUrl: '',
@@ -88,7 +98,7 @@ const DEFAULT_STATE = Object.freeze({
   searchConfig: null, // { method, url, charset, body, pageTemplate }
   headerItems: [],
   bookSourceComment: '',
-  loginCheckJs: '',
+  loginCheckJs: ''
 });
 
 let state = structuredClone(DEFAULT_STATE);
@@ -119,6 +129,18 @@ function getRuleState() {
   return state.rules[state.activeRuleType];
 }
 
+function isListFieldKey(fieldKey) {
+  return LIST_FIELD_KEYS.includes(fieldKey);
+}
+
+function isListScopedField(ruleType, fieldKey) {
+  return (LIST_SCOPED_FIELDS[ruleType] || []).includes(fieldKey);
+}
+
+function isNextPageQuickInsertField(fieldKey) {
+  return NEXT_PAGE_QUICK_INSERT_FIELDS.includes(fieldKey);
+}
+
 function renderModeTabs() {
   const container = document.getElementById('modeTabs');
   if (!container) return;
@@ -127,15 +149,17 @@ function renderModeTabs() {
     { key: 'basic', label: '基本' },
     { key: 'searchUrl', label: '搜索URL' },
     { key: 'exploreUrl', label: '发现页URL' },
-    { key: 'rules', label: '规则' },
+    { key: 'rules', label: '规则' }
   ];
 
-  container.innerHTML = modes.map(m => {
-    const active = m.key === state.activeMode ? ' active' : '';
-    return `<button class="rule-tab${active}" data-mode="${m.key}">${m.label}</button>`;
-  }).join('');
+  container.innerHTML = modes
+    .map((m) => {
+      const active = m.key === state.activeMode ? ' active' : '';
+      return `<button class="rule-tab${active}" data-mode="${m.key}">${m.label}</button>`;
+    })
+    .join('');
 
-  container.querySelectorAll('.rule-tab').forEach(btn => {
+  container.querySelectorAll('.rule-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.activeMode = btn.dataset.mode;
       saveState();
@@ -210,8 +234,8 @@ function loadState() {
         ? state.headerItems
         : [
             { key: 'User-Agent', value: state.advancedHeaderUa || '' },
-            { key: 'Referer', value: state.advancedHeaderRefer || '' },
-          ].filter(item => item.value);
+            { key: 'Referer', value: state.advancedHeaderRefer || '' }
+          ].filter((item) => item.value);
       state.headerItems = migrated;
       // Migrate old enableCfShield boolean -> loginCheckJs string
       if (state.enableCfShield === true && !state.loginCheckJs) {
@@ -283,27 +307,31 @@ function renderHeaderItems() {
   const container = document.getElementById('advancedHeadersList');
   if (!container) return;
   const items = Array.isArray(state.headerItems) ? state.headerItems : [];
-  container.innerHTML = items.map((item, index) => {
-    const key = (item?.key || '').replace(/"/g, '&quot;');
-    const value = (item?.value || '').replace(/"/g, '&quot;');
-    return `<div class="advanced-item" data-index="${index}">
+  container.innerHTML = items
+    .map((item, index) => {
+      const key = (item?.key || '').replace(/"/g, '&quot;');
+      const value = (item?.value || '').replace(/"/g, '&quot;');
+      return `<div class="advanced-item" data-index="${index}">
       <textarea class="input advanced-key" data-role="key" rows="1" placeholder="键">${key}</textarea>
       <textarea class="input advanced-value" data-role="value" rows="1" placeholder="值">${value}</textarea>
       <button class="btn btn-clear advanced-remove" data-action="remove" type="button">删除</button>
     </div>`;
-  }).join('');
-  container.querySelectorAll('textarea.input').forEach(el => autoResizeTextarea(el));
+    })
+    .join('');
+  container.querySelectorAll('textarea.input').forEach((el) => autoResizeTextarea(el));
 }
 
 function collectHeaderItemsFromDom() {
   const container = document.getElementById('advancedHeadersList');
   if (!container) return [];
   const rows = Array.from(container.querySelectorAll('.advanced-item'));
-  return rows.map(row => {
-    const key = row.querySelector('[data-role="key"]')?.value?.trim() || '';
-    const value = row.querySelector('[data-role="value"]')?.value?.trim() || '';
-    return { key, value };
-  }).filter(item => item.key || item.value);
+  return rows
+    .map((row) => {
+      const key = row.querySelector('[data-role="key"]')?.value?.trim() || '';
+      const value = row.querySelector('[data-role="value"]')?.value?.trim() || '';
+      return { key, value };
+    })
+    .filter((item) => item.key || item.value);
 }
 
 function addHeaderItem(key = '', value = '') {
@@ -363,6 +391,20 @@ ${body}
 })(result)</js>`;
 }
 
+function parseSingleIndex(value) {
+  const parsed = value ? parseInt(value, 10) : 0;
+  if (!parsed || isNaN(parsed)) return null;
+  return parsed > 0 ? parsed - 1 : parsed;
+}
+
+function resolveArrayIndex(index, length) {
+  return index < 0 ? length + index : index;
+}
+
+function buildJsArrayIndexExpr(index, sizeExpr) {
+  return index < 0 ? `${sizeExpr} + (${index})` : String(index);
+}
+
 /**
  * Build native Legado index selector (non-JS mode).
  * UI inputs are 1-based; native syntax is 0-based.
@@ -379,8 +421,8 @@ function buildNativeIndexRule(baseSelector, fieldKey, fieldData, isListField) {
       return baseSelector;
     }
 
-    const nativeStart = (start > 1) ? start - 1 : '';
-    const nativeEnd = (end > 0) ? end - 1 : (end < 0 ? end : '');
+    const nativeStart = start > 1 ? start - 1 : '';
+    const nativeEnd = end > 0 ? end - 1 : end < 0 ? end : '';
 
     if (nativeStart === '' && nativeEnd === '') return baseSelector;
     if (nativeStart === '' && nativeEnd !== '') return `${baseSelector}[:${nativeEnd}]`;
@@ -398,7 +440,7 @@ function buildNativeIndexRule(baseSelector, fieldKey, fieldData, isListField) {
     if (!singleVal || isNaN(singleVal) || singleVal === 0) {
       return 'a@href';
     }
-    const index = singleVal > 0 ? singleVal - 1 : singleVal;
+    const index = parseSingleIndex(fieldData.listIndex?.single);
     return `a.${index}@href`;
   }
 
@@ -406,22 +448,104 @@ function buildNativeIndexRule(baseSelector, fieldKey, fieldData, isListField) {
     return buildAtSelector(baseSelector, fieldKey, tagName, listItemTag);
   }
 
-  const index = singleVal > 0 ? singleVal - 1 : singleVal;
+  const index = parseSingleIndex(fieldData.listIndex?.single);
   const atPart = buildAtSelector('', fieldKey, tagName, listItemTag);
   return `${baseSelector}.${index}${atPart}`;
+}
+
+function buildJsIndexRule(baseSelector, fieldKey, fieldData, isListField) {
+  if (isListField) {
+    const { start, end } = fieldData.listIndex || {};
+    const startVal = start ? parseInt(start, 10) : 0;
+    const endVal = end ? parseInt(end, 10) : 0;
+
+    let endExpr;
+    if (endVal > 0) {
+      endExpr = String(endVal);
+    } else if (endVal === -1) {
+      endExpr = 'list.size()';
+    } else if (endVal < -1) {
+      endExpr = `list.size() + (${endVal}) + 1`;
+    } else {
+      endExpr = 'list.size()';
+    }
+
+    const startExpr = startVal > 1 ? startVal - 1 : 0;
+    if (startVal > 1 || endVal > 0 || endVal < -1) {
+      return buildJsRule(
+        `        var doc = org.jsoup.Jsoup.parse(result);
+        var list = doc.select("${baseSelector}");
+        var start = ${startExpr};
+        var end = ${endExpr};
+        var result = new org.jsoup.select.Elements();
+        for (var i = start; i < end; i++) {
+          result.add(list.get(i));
+        }
+        return result;`,
+        true
+      );
+    }
+
+    return buildJsRule(
+      `        var doc = org.jsoup.Jsoup.parse(result);
+        var list = doc.select("${baseSelector}");
+        return list;`,
+      true
+    );
+  }
+
+  const selectedTag = fieldData.tagName || '';
+  const listItemTag = fieldData.listItemTagName || '';
+  const singleVal = fieldData.listIndex?.single ? parseInt(fieldData.listIndex.single, 10) : 0;
+
+  // JS mode: no index means first match (equivalent to native @ rule);
+  // only fall back to native when the index input is invalid
+  let index = parseSingleIndex(fieldData.listIndex?.single);
+  if (index === null) {
+    if (singleVal === 0) {
+      index = 0;
+    } else {
+      return buildAtSelector(baseSelector, fieldKey, selectedTag, listItemTag);
+    }
+  }
+
+  let matchSelector = baseSelector;
+  let returnExpr;
+  if (LINK_FIELDS.includes(fieldKey)) {
+    matchSelector = listItemTag === 'a' ? 'a' : baseSelector + (selectedTag === 'a' ? '' : ' a');
+    returnExpr = 'String(matches.get(index).attr("href"))';
+  } else if (fieldKey === 'coverUrl') {
+    matchSelector = baseSelector + (selectedTag === 'img' ? '' : ' img');
+    returnExpr = 'String(matches.get(index).attr("src"))';
+  } else {
+    returnExpr = 'String(matches.get(index).text())';
+  }
+  const indexExpr = buildJsArrayIndexExpr(index, 'matches.size()');
+
+  return buildJsRule(`    var doc = org.jsoup.Jsoup.parse(result);
+    var matches = doc.select("${matchSelector}");
+    var index = ${indexExpr};
+    return ${returnExpr};`);
+}
+
+function buildIndexedRule(baseSelector, fieldKey, fieldData, isListField) {
+  if (fieldData.useJsIndex) {
+    return buildJsIndexRule(baseSelector, fieldKey, fieldData, isListField);
+  }
+  return buildNativeIndexRule(baseSelector, fieldKey, fieldData, isListField);
 }
 
 function renderRuleTypeTabs() {
   const container = document.getElementById('ruleTypeTabs');
   if (!container) return;
 
-  container.innerHTML = RULE_TYPE_ORDER.map(key => {
+  container.innerHTML = RULE_TYPE_ORDER.map((key) => {
     const cfg = RULE_TYPES[key];
     const active = key === state.activeRuleType ? ' active' : '';
     return `<button class="rule-tab${active}" data-type="${key}">${cfg.label}</button>`;
   }).join('');
 
-  container.querySelectorAll('.rule-tab').forEach(btn => {
+  container.querySelectorAll('.rule-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.activeRuleType = btn.dataset.type;
       saveState();
@@ -435,15 +559,16 @@ function renderRuleTypeTabs() {
 }
 
 function updateStepIndicator() {
+  const stepText = document.getElementById('stepText');
+  if (!stepText) return;
   const fields = getFields();
   const rule = getRuleState();
   if (rule.currentStep === fields.length) {
-    document.getElementById('stepText').textContent = `汇总: ${fields.length} 个字段`;
+    stepText.innerHTML = `汇总: ${fields.length} 个字段`;
     return;
   }
   const field = fields[rule.currentStep];
-  const stepText = `${rule.currentStep + 1}/${fields.length}: ${field.label}${field.required ? ' *' : ''}`;
-  document.getElementById('stepText').textContent = stepText;
+  stepText.innerHTML = `<span class="step-num">${rule.currentStep + 1}/${fields.length}</span> ${field.label}${field.required ? ' <span class="required">*</span>' : ''}`;
 }
 
 function renderFields() {
@@ -469,7 +594,6 @@ function renderFields() {
             placeholder="请输入脚本内容">${escapeHtml(value)}</textarea>
         </div>
         <div class="field-actions">
-          <button id="skipBtn" class="btn btn-action">跳过</button>
           <button id="lazyLoadBtn" class="btn btn-action">懒加载</button>
           <button id="clearBtn" class="btn btn-action btn-clear">清空</button>
         </div>
@@ -478,7 +602,6 @@ function renderFields() {
     const textarea = document.getElementById('fieldValue');
     textarea.addEventListener('input', handleWebJsInput);
     autoResizeTextarea(textarea);
-    document.getElementById('skipBtn').addEventListener('click', handleSkip);
     document.getElementById('clearBtn').addEventListener('click', handleClearField);
     document.getElementById('lazyLoadBtn').addEventListener('click', () => {
       const contentField = state.rules.content?.fields?.content;
@@ -493,15 +616,15 @@ function renderFields() {
   const fieldState = rule.fieldStates[field.key] || 'pending';
   const isLinkField = LINK_FIELDS.includes(field.key);
   const rawValue = fieldData.value || '';
-  const value = (fieldData.webView && isLinkField && rawValue) ? applyWebView(rawValue) : rawValue;
-  const isNativeListField = ['bookList', 'chapterList'].includes(field.key);
+  const value = fieldData.webView && isLinkField && rawValue ? applyWebView(rawValue) : rawValue;
+  const isNativeListField = isListFieldKey(field.key);
   const isPickerListField = isNativeListField;
   const fieldIndex = fieldData.listIndex || {};
 
   // Get list field's index range for non-list fields so they respect the list range
   let listIndexRange = null;
-  if (!isPickerListField) {
-    const listFields = fields.filter(f => ['bookList', 'chapterList'].includes(f.key));
+  if (!isPickerListField && isListScopedField(state.activeRuleType, field.key)) {
+    const listFields = fields.filter((f) => isListFieldKey(f.key));
     if (listFields.length > 0) {
       const listFieldData = rule.fields[listFields[0].key] || {};
       listIndexRange = listFieldData.listIndex || null;
@@ -513,8 +636,11 @@ function renderFields() {
     : fieldData.previews;
 
   const useJsIndex = fieldData.useJsIndex || false;
+  const nextPageQuickInsertHTML = isNextPageQuickInsertField(field.key)
+    ? `<button id="quickNextPageRuleBtn" class="btn btn-action" title="插入 ${escapeHtml(NEXT_PAGE_QUICK_INSERT_RULE)}">预设规则</button>`
+    : '';
 
-  const indexHTML = (isNativeListField
+  const indexHTML = isNativeListField
     ? `<div class="index-row">
         <div class="index-mode-row">
           <div style="display:flex;align-items:center;gap:8px">
@@ -560,7 +686,7 @@ function renderFields() {
           <input type="text" id="indexSingle" class="input input--center input--50" value="${escapeHtml(fieldIndex.single || '')}" placeholder="1">
           <button id="indexApplyBtn" class="btn btn-action btn-index-apply">确认</button>
         </div>
-      </div>`);
+      </div>`;
 
   container.innerHTML = `
     <div class="field-item">
@@ -570,34 +696,43 @@ function renderFields() {
           placeholder="请输入或选择">${escapeHtml(value)}</textarea>
       </div>
       <div class="field-actions">
-        <button id="selectBtn" class="btn btn-action" ${fieldState === 'picking' ? 'disabled' : ''}>
+        <button id="selectBtn" class="btn btn-primary" ${fieldState === 'picking' ? 'disabled' : ''}>
           ${fieldState === 'picking' ? '选择中...' : '选择元素'}
         </button>
         ${fieldState === 'picking' ? `<button id="cancelBtn" class="btn btn-action btn-cancel">取消选择</button>` : ''}
-        <button id="skipBtn" class="btn btn-action">跳过</button>
         <button id="confirmBtn" class="btn btn-action">确认输入</button>
+        ${nextPageQuickInsertHTML}
         ${isLinkField ? `<button id="webViewBtn" class="btn btn-action${fieldData.webView ? ' btn-active' : ''}">webView${fieldData.webView ? ' ✓' : ''}</button>` : ''}
         ${fieldState === 'selected' ? `<button id="clearBtn" class="btn btn-action btn-clear">清空</button>` : ''}
       </div>
       ${indexHTML}
-      ${isPickerListField ? `
+      ${
+        isPickerListField
+          ? `
       <div class="list-hint">⚠️ <strong>需要选择两个同列表元素</strong>，自动提取交集生成选择器</div>
-      ` : ''}
-      ${fieldState === 'selected' && (fieldData.rawSelector || fieldData.value) ? `
+      `
+          : ''
+      }
+      ${
+        fieldState === 'selected' && (fieldData.rawSelector || fieldData.value)
+          ? `
         <div class="selector-info">
           <span class="selector-label">规则:</span>
           <code class="selector-value">${escapeHtml(fieldData.value || fieldData.rawSelector || '')}</code>
         </div>
-        ${filteredPreviews && filteredPreviews.length > 0 ? `
+        ${
+          filteredPreviews && filteredPreviews.length > 0
+            ? `
           <div class="preview-section">
             <div class="preview-header" data-toggle="preview">
               <span class="preview-toggle">▶</span>
               预览 (${filteredPreviews.length} 个匹配)
             </div>
             <div class="preview-list hidden">
-              ${filteredPreviews.map((p, i) => {
-                const ep = applyPreviewExtraction(p, fieldData.value);
-                return `
+              ${filteredPreviews
+                .map((p, i) => {
+                  const ep = applyPreviewExtraction(p, fieldData.value);
+                  return `
                 <div class="preview-item">
                   <div class="preview-item-header">
                     <span class="preview-index">#${i + 1}</span>
@@ -605,11 +740,16 @@ function renderFields() {
                   </div>
                   ${ep.html ? `<div class="preview-html"><pre class="preview-code">${escapeHtml(ep.html)}</pre></div>` : ''}
                 </div>`;
-              }).join('')}
+                })
+                .join('')}
             </div>
           </div>
-        ` : ''}
-      ` : ''}
+        `
+            : ''
+        }
+      `
+          : ''
+      }
     </div>
   `;
 
@@ -620,30 +760,27 @@ function renderSummaryView(container) {
   const fields = getFields();
   const rule = getRuleState();
 
-  const rows = fields.map((f, index) => {
-    const fieldState = rule.fieldStates[f.key] || 'pending';
-    const fieldData = rule.fields[f.key] || {};
-    let stateIcon = {
-      pending: '○',
-      picking: '◐',
-      selected: '●',
-      skipped: '⊘',
-    }[fieldState];
+  const rows = fields
+    .map((f, index) => {
+      const fieldState = rule.fieldStates[f.key] || 'pending';
+      const fieldData = rule.fields[f.key] || {};
+      const stateDot = `<span class="state-dot state-dot--${fieldState}" title="${fieldState === 'selected' ? '已配置' : fieldState === 'picking' ? '选择中' : '未配置'}"></span>`;
 
-    const isLinkField = LINK_FIELDS.includes(f.key);
-    const rawValue = fieldData.value || '';
-    const value = (fieldData.webView && isLinkField && rawValue) ? applyWebView(rawValue) : rawValue;
+      const isLinkField = LINK_FIELDS.includes(f.key);
+      const rawValue = fieldData.value || '';
+      const value = fieldData.webView && isLinkField && rawValue ? applyWebView(rawValue) : rawValue;
 
-    return `
+      return `
       <div class="summary-row" data-step-index="${index}">
         <div class="summary-field-info">
-          <span class="summary-state-icon">${stateIcon}</span>
+          ${stateDot}
           <span class="summary-field-name" data-step-index="${index}">${f.label}${f.required ? ' <span class="required">*</span>' : ''}</span>
         </div>
         <textarea class="input summary-field-value" rows="1" data-field-key="${f.key}" placeholder="未配置">${escapeHtml(value)}</textarea>
       </div>
     `;
-  }).join('');
+    })
+    .join('');
 
   container.innerHTML = `
     <div class="field-item summary-view">
@@ -655,7 +792,7 @@ function renderSummaryView(container) {
   `;
 
   // Bind field name click to jump
-  container.querySelectorAll('.summary-field-name').forEach(el => {
+  container.querySelectorAll('.summary-field-name').forEach((el) => {
     el.addEventListener('click', () => {
       const stepIndex = parseInt(el.dataset.stepIndex, 10);
       if (!Number.isNaN(stepIndex)) {
@@ -665,7 +802,7 @@ function renderSummaryView(container) {
   });
 
   // Bind textarea input to save
-  container.querySelectorAll('.summary-field-value').forEach(el => {
+  container.querySelectorAll('.summary-field-value').forEach((el) => {
     autoResizeTextarea(el);
     el.addEventListener('input', (e) => {
       const key = e.target.dataset.fieldKey;
@@ -693,17 +830,23 @@ function bindFieldEvents() {
   if (selectBtn) selectBtn.addEventListener('click', handleSelectElement);
   const cancelBtn = document.getElementById('cancelBtn');
   if (cancelBtn) cancelBtn.addEventListener('click', handleCancelSelection);
-  const skipBtn = document.getElementById('skipBtn');
-  if (skipBtn) skipBtn.addEventListener('click', handleSkip);
   const confirmBtn = document.getElementById('confirmBtn');
-  if (confirmBtn) confirmBtn.addEventListener('click', () => {
-    document.getElementById('fieldValue')?.blur();
-  });
+  if (confirmBtn)
+    confirmBtn.addEventListener('click', () => {
+      document.getElementById('fieldValue')?.blur();
+    });
   const fieldValue = document.getElementById('fieldValue');
   if (fieldValue) {
     fieldValue.addEventListener('input', handleFieldInput);
     fieldValue.addEventListener('blur', handleFieldBlur);
     autoResizeTextarea(fieldValue);
+  }
+  const quickNextPageRuleBtn = document.getElementById('quickNextPageRuleBtn');
+  if (quickNextPageRuleBtn) {
+    quickNextPageRuleBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+    });
+    quickNextPageRuleBtn.addEventListener('click', handleQuickNextPageRuleInsert);
   }
   const indexStart = document.getElementById('indexStart');
   if (indexStart) indexStart.addEventListener('input', handleIndexInput);
@@ -744,16 +887,14 @@ function bindFieldEvents() {
       if (!rule.fields[field.key]) rule.fields[field.key] = {};
       const fieldData = rule.fields[field.key];
 
-      const DEBUG_PREFIX = '<js>java.log("输入:" + result);</js>';
-
       if (e.target.checked) {
         if (!fieldData.value) {
           fieldData.value = DEBUG_PREFIX;
-        } else if (!fieldData.value.startsWith(DEBUG_PREFIX)) {
-          fieldData.value = DEBUG_PREFIX + fieldData.value;
+        } else {
+          fieldData.value = applyDebugPrefix(fieldData.value, true);
         }
-      } else if (fieldData.value && fieldData.value.startsWith(DEBUG_PREFIX)) {
-        fieldData.value = fieldData.value.slice(DEBUG_PREFIX.length);
+      } else if (fieldData.value) {
+        fieldData.value = applyDebugPrefix(fieldData.value, false);
       }
       fieldData.debug = e.target.checked;
 
@@ -768,17 +909,18 @@ function handleSelectElement() {
   const rule = getRuleState();
   const field = fields[rule.currentStep];
 
-  const nativeListFields = ['bookList', 'chapterList'];
-  const isListField = nativeListFields.includes(field.key);
-  const isPageScopedList = ['explore', 'search', 'toc'].includes(state.activeRuleType);
+  const isListField = isListFieldKey(field.key);
+  const useListScope = isListScopedField(state.activeRuleType, field.key);
 
-  if (!isListField && isPageScopedList && !rule.bookListSelector) {
+  if (useListScope && !rule.bookListSelector) {
     return;
   }
 
   let itemSelector = '';
-  if (rule.bookListSelector && isPageScopedList) {
+  let rootSelector = '';
+  if (rule.bookListSelector && useListScope) {
     itemSelector = rule.bookListSelector;
+    rootSelector = rule.bookListSelector;
   }
 
   rule.fieldStates[field.key] = 'picking';
@@ -791,61 +933,55 @@ function handleSelectElement() {
     if (!tabs[0]) return;
     const tabId = tabs[0].id;
 
-    chrome.tabs.sendMessage(tabId, {
-      action: 'startPicker',
-      step: field.key,
-      isListField,
-      rootSelector: rule.bookListSelector,
-      itemSelector,
-    }, (response) => {
-      if (chrome.runtime.lastError) {
-        reInjectContentScript(tabId, field.key, isListField, rule.bookListSelector, itemSelector);
+    chrome.tabs.sendMessage(
+      tabId,
+      { action: 'startPicker', step: field.key, isListField, rootSelector, itemSelector },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          reInjectContentScript(tabId, field.key, isListField, rootSelector, itemSelector);
+        }
       }
-    });
+    );
   });
 }
 
 function reInjectContentScript(tabId, step, isListField, rootSelector, itemSelector) {
-  const injectJS = typeof chrome.scripting !== 'undefined'
-    ? () => chrome.scripting.executeScript({
-        target: { tabId },
-        files: ['lib/selector-generator.js', 'content/picker.js'],
-      })
-    : () => new Promise((resolve, reject) => {
-        chrome.tabs.executeScript(tabId, { file: '/lib/selector-generator.js' }, () => {
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
-            return;
-          }
-          chrome.tabs.executeScript(tabId, { file: '/content/picker.js' }, () => {
-            if (chrome.runtime.lastError) {
-              reject(new Error(chrome.runtime.lastError.message));
-              return;
-            }
-            resolve();
+  const injectJS =
+    typeof chrome.scripting !== 'undefined'
+      ? () =>
+          chrome.scripting.executeScript({
+            target: { tabId },
+            files: ['lib/selector-generator.js', 'content/picker.js']
+          })
+      : () =>
+          new Promise((resolve, reject) => {
+            chrome.tabs.executeScript(tabId, { file: '/lib/selector-generator.js' }, () => {
+              if (chrome.runtime.lastError) {
+                reject(new Error(chrome.runtime.lastError.message));
+                return;
+              }
+              chrome.tabs.executeScript(tabId, { file: '/content/picker.js' }, () => {
+                if (chrome.runtime.lastError) {
+                  reject(new Error(chrome.runtime.lastError.message));
+                  return;
+                }
+                resolve();
+              });
+            });
           });
-        });
-      });
 
-  const injectCSS = typeof chrome.scripting !== 'undefined'
-    ? () => chrome.scripting.insertCSS({
-        target: { tabId },
-        files: ['content/picker.css'],
-      })
-    : () => new Promise((resolve) => {
-        chrome.tabs.insertCSS(tabId, { file: 'content/picker.css' }, resolve);
-      });
+  const injectCSS =
+    typeof chrome.scripting !== 'undefined'
+      ? () => chrome.scripting.insertCSS({ target: { tabId }, files: ['content/picker.css'] })
+      : () =>
+          new Promise((resolve) => {
+            chrome.tabs.insertCSS(tabId, { file: 'content/picker.css' }, resolve);
+          });
 
   injectJS().then(() => {
     injectCSS();
     setTimeout(() => {
-      chrome.tabs.sendMessage(tabId, {
-        action: 'startPicker',
-        step,
-        isListField,
-        rootSelector,
-        itemSelector,
-      });
+      chrome.tabs.sendMessage(tabId, { action: 'startPicker', step, isListField, rootSelector, itemSelector });
     }, 200);
   });
 }
@@ -866,23 +1002,6 @@ function handleCancelSelection() {
       chrome.tabs.sendMessage(tabs[0].id, { action: 'stopPicker' });
     }
   });
-}
-
-function handleSkip() {
-  const fields = getFields();
-  const rule = getRuleState();
-  const field = fields[rule.currentStep];
-
-  if (field.required) {
-    if (!confirm(`"${field.label}"是必填字段，确定要跳过吗？`)) {
-      return;
-    }
-  }
-
-  rule.fields[field.key] = { value: '', state: 'skipped', rawSelector: '' };
-  rule.fieldStates[field.key] = 'skipped';
-  saveState();
-  goToNextStep();
 }
 
 function resolvePreviewSelector(input) {
@@ -912,31 +1031,87 @@ function resolvePreviewSelector(input) {
   return '';
 }
 
-function previewManualSelector(fieldKey, selector) {
-  const previewSelector = resolvePreviewSelector(selector);
+function stripDebugPrefix(ruleValue) {
+  const raw = ruleValue || '';
+  return raw.startsWith(DEBUG_PREFIX) ? raw.slice(DEBUG_PREFIX.length) : raw;
+}
 
-  // Always set rawSelector so the rule label shows even if preview fails
-  const rule = getRuleState();
-  const fieldData = rule.fields[fieldKey];
-  if (fieldData) {
-    fieldData.rawSelector = previewSelector || selector;
-    // Set bookListSelector for list fields so subsequent fields can scope selection
-    const listFields = ['bookList', 'chapterList'];
-    if (listFields.includes(fieldKey)) {
-      rule.bookListSelector = previewSelector || selector;
-    }
-    saveState();
-    renderFields();
+function applyDebugPrefix(ruleValue, enabled) {
+  const raw = ruleValue || '';
+  if (!raw) return raw;
+  const stripped = stripDebugPrefix(raw);
+  return enabled ? DEBUG_PREFIX + stripped : stripped;
+}
+
+function parseTextRule(input) {
+  const raw = stripDebugPrefix(input || '').trim();
+  if (!raw || raw.startsWith('<js>')) return null;
+
+  const match = raw.match(/^text\.([^@]+?)(?:@[^@\s]+)?$/);
+  if (!match || !match[1].trim()) return null;
+
+  let text = match[1].trim();
+  const indexMatch = text.match(/^(.*)\.(-?\d+)$/);
+  const index = indexMatch && indexMatch[1].trim() ? parseInt(indexMatch[2], 10) : null;
+  if (index !== null) {
+    text = indexMatch[1].trim();
   }
 
-  if (!previewSelector) return;
+  const attrMatch = raw.match(/@([^@\s]+)$/);
+  return { text, attr: attrMatch ? attrMatch[1] : '', index };
+}
+
+function buildTextRule(parsed, index) {
+  if (!parsed || !parsed.text) return '';
+  const indexPart = index === null || index === undefined ? '' : `.${index}`;
+  const attrPart = parsed.attr ? `@${parsed.attr}` : '';
+  return `text.${parsed.text}${indexPart}${attrPart}`;
+}
+
+function resolveTextPreviewRule(input) {
+  const parsed = parseTextRule(input);
+  return parsed ? stripDebugPrefix(input || '').trim() : '';
+}
+
+function buildTextIndexedRule(ruleValue, fieldData, isListField) {
+  if (isListField) return '';
+
+  const parsed = parseTextRule(ruleValue);
+  if (!parsed) return '';
+
+  const singleVal = fieldData.listIndex?.single ? parseInt(fieldData.listIndex.single, 10) : 0;
+  if (!singleVal || isNaN(singleVal) || singleVal === 0) {
+    return buildTextRule(parsed, null);
+  }
+
+  const index = parseSingleIndex(fieldData.listIndex?.single);
+  if (index === null) {
+    return buildTextRule(parsed, null);
+  }
+
+  return buildTextRule(parsed, index);
+}
+
+function buildPreviewMessage(ruleValue, previewSelector) {
+  const previewRule = resolveTextPreviewRule(ruleValue);
+  if (previewRule) {
+    return { action: 'previewRule', rule: previewRule };
+  }
+  if (previewSelector) {
+    return { action: 'previewSelector', selector: previewSelector };
+  }
+  return null;
+}
+
+function requestFieldPreview(fieldKey, ruleValue, previewSelector) {
+  if (!ruleValue || ruleValue.startsWith('<js>')) return;
+
+  const message = buildPreviewMessage(ruleValue, previewSelector);
+  if (!message) return;
 
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     if (!tabs[0]) return;
-    chrome.tabs.sendMessage(tabs[0].id, {
-      action: 'previewSelector',
-      selector: previewSelector,
-    }, (response) => {
+    chrome.tabs.sendMessage(tabs[0].id, message, (response) => {
       if (chrome.runtime.lastError || !response) return;
       const rule = getRuleState();
       const fieldData = rule.fields[fieldKey];
@@ -949,6 +1124,26 @@ function previewManualSelector(fieldKey, selector) {
   });
 }
 
+function previewManualSelector(fieldKey, selector) {
+  const previewSelector = resolvePreviewSelector(selector);
+  const previewRule = resolveTextPreviewRule(selector);
+
+  // Always set rawSelector so the rule label shows even if preview fails
+  const rule = getRuleState();
+  const fieldData = rule.fields[fieldKey];
+  if (fieldData) {
+    fieldData.rawSelector = previewRule || previewSelector || selector;
+    // Set bookListSelector for list fields so subsequent fields can scope selection
+    if (isListFieldKey(fieldKey)) {
+      rule.bookListSelector = previewSelector || selector;
+    }
+    saveState();
+    renderFields();
+  }
+
+  requestFieldPreview(fieldKey, selector, previewSelector);
+}
+
 function handleClearField() {
   const fields = getFields();
   const rule = getRuleState();
@@ -957,8 +1152,7 @@ function handleClearField() {
   delete rule.fields[field.key];
   rule.fieldStates[field.key] = 'pending';
 
-  const listFields = ['bookList', 'chapterList'];
-  if (listFields.includes(field.key)) {
+  if (isListFieldKey(field.key)) {
     rule.bookListSelector = null;
   }
 
@@ -966,6 +1160,33 @@ function handleClearField() {
   renderFields();
   renderFieldStatusSummary();
   updateStepIndicator();
+}
+
+function handleQuickNextPageRuleInsert() {
+  const fields = getFields();
+  const rule = getRuleState();
+  const field = fields[rule.currentStep];
+
+  if (!field || !isNextPageQuickInsertField(field.key)) return;
+
+  if (!rule.fields[field.key]) {
+    rule.fields[field.key] = { value: '', state: 'selected', rawSelector: '' };
+  }
+
+  const fieldData = rule.fields[field.key];
+  const value = applyDebugPrefix(NEXT_PAGE_QUICK_INSERT_RULE, !!fieldData.debug);
+
+  fieldData.value = value;
+  fieldData.rawSelector = NEXT_PAGE_QUICK_INSERT_RULE;
+  fieldData.state = 'selected';
+  rule.fieldStates[field.key] = 'selected';
+
+  saveState();
+  renderFieldStatusSummary();
+  updateStepIndicator();
+  renderFields();
+
+  requestFieldPreview(field.key, NEXT_PAGE_QUICK_INSERT_RULE, '');
 }
 
 function handleIndexInput(e) {
@@ -994,13 +1215,15 @@ function handleUseJsIndexChange(e) {
 
   // Auto-regenerate rule if rawSelector exists
   if (fieldData.rawSelector) {
-    const isListField = ['bookList', 'chapterList'].includes(field.key);
+    const isListField = isListFieldKey(field.key);
+    const textRule = buildTextIndexedRule(fieldData.rawSelector, fieldData, isListField);
     if (fieldData.useJsIndex) {
       // Trigger JS generation by re-running handleIndexApply logic
       handleIndexApply();
       return;
     } else {
-      fieldData.value = buildNativeIndexRule(fieldData.rawSelector, field.key, fieldData, isListField);
+      const nextValue = textRule || buildNativeIndexRule(fieldData.rawSelector, field.key, fieldData, isListField);
+      fieldData.value = applyDebugPrefix(nextValue, fieldData.debug);
     }
   }
 
@@ -1013,7 +1236,7 @@ function handleIndexApply() {
   const rule = getRuleState();
   const field = fields[rule.currentStep];
 
-  const isListField = ['bookList', 'chapterList'].includes(field.key);
+  const isListField = isListFieldKey(field.key);
 
   const fieldData = rule.fields[field.key];
   if (!fieldData || !fieldData.rawSelector) return;
@@ -1021,85 +1244,13 @@ function handleIndexApply() {
   if (!fieldData.listIndex) fieldData.listIndex = {};
 
   const baseSelector = fieldData.rawSelector;
-
-  if (fieldData.useJsIndex) {
-    // JS script mode: keep existing logic
-    if (isListField) {
-      const { start, end } = fieldData.listIndex;
-      const startVal = start ? parseInt(start, 10) : 0;
-      const endVal = end ? parseInt(end, 10) : 0;
-
-      let endExpr;
-      if (endVal > 0) {
-        endExpr = String(endVal);
-      } else if (endVal === -1) {
-        endExpr = 'list.size()';
-      } else if (endVal < -1) {
-        endExpr = `list.size() + (${endVal}) + 1`;
-      } else {
-        endExpr = 'list.size()';
-      }
-
-      const s = startVal > 1 ? startVal - 1 : 0;
-      let jsCode;
-      if (startVal > 1 || endVal > 0 || endVal < -1) {
-        jsCode = buildJsRule(`        var doc = org.jsoup.Jsoup.parse(result);
-        var list = doc.select("${baseSelector}");
-        var start = ${s};
-        var end = ${endExpr};
-        var result = new org.jsoup.select.Elements();
-        for (var i = start; i < end; i++) {
-          result.add(list.get(i));
-        }
-        return result;`, true);
-      } else {
-        jsCode = buildJsRule(`        var doc = org.jsoup.Jsoup.parse(result);
-        var list = doc.select("${baseSelector}");
-        return list;`, true);
-      }
-
-      rule.fields[field.key].value = jsCode;
-    } else {
-      const singleVal = fieldData.listIndex.single ? parseInt(fieldData.listIndex.single, 10) : 0;
-      const selectedTag = fieldData.tagName || '';
-      const listItemTag = fieldData.listItemTagName || '';
-
-      let jsCode;
-      if (singleVal !== 0) {
-        const index = singleVal > 0 ? singleVal - 1 : singleVal;
-        let returnExpr;
-        if (listItemTag === 'a' && ['bookUrl', 'chapterUrl', 'tocUrl', 'nextTocUrl', 'nextContentUrl'].includes(field.key)) {
-          returnExpr = `String(list.get(${index}).attr("href"))`;
-        } else if (['bookUrl', 'chapterUrl', 'tocUrl', 'nextTocUrl', 'nextContentUrl'].includes(field.key)) {
-          returnExpr = `String(list.get(${index}).attr("href"))`;
-        } else if (field.key === 'coverUrl') {
-          returnExpr = `String(list.get(${index}).attr("src"))`;
-        } else {
-          returnExpr = `String(list.get(${index}).text())`;
-        }
-
-        const docSelector = (listItemTag === 'a' && ['bookUrl', 'chapterUrl', 'tocUrl', 'nextTocUrl', 'nextContentUrl'].includes(field.key)) ? 'a' : baseSelector;
-
-        jsCode = buildJsRule(`    var doc = org.jsoup.Jsoup.parse(result);
-    var list = doc.select("${docSelector}");
-    var index = ${index};
-    return ${returnExpr};`);
-      } else {
-        if (['bookUrl', 'chapterUrl', 'tocUrl', 'nextTocUrl', 'nextContentUrl'].includes(field.key)) {
-          jsCode = listItemTag === 'a' ? 'a@href' : (selectedTag === 'a' ? baseSelector + '@href' : baseSelector + ' a@href');
-        } else if (field.key === 'coverUrl') {
-          jsCode = selectedTag === 'img' ? baseSelector + '@src' : baseSelector + ' img@src';
-        } else {
-          jsCode = baseSelector + '@text';
-        }
-      }
-
-      rule.fields[field.key].value = jsCode;
-    }
-  } else {
-    // Native index mode
-    rule.fields[field.key].value = buildNativeIndexRule(baseSelector, field.key, fieldData, isListField);
-  }
+  // JS mode: skip text rules when rawSelector is a CSS selector (text-only
+  // rules like "text.xxx" have no selector to select, keep them as-is)
+  const isTextRule = !isListField && parseTextRule(baseSelector) !== null;
+  const textRule =
+    fieldData.useJsIndex && !isTextRule ? '' : buildTextIndexedRule(baseSelector, fieldData, isListField);
+  const nextValue = textRule || buildIndexedRule(baseSelector, field.key, fieldData, isListField);
+  rule.fields[field.key].value = applyDebugPrefix(nextValue, fieldData.debug);
 
   saveState();
   renderFields();
@@ -1136,15 +1287,15 @@ function applyPreviewExtraction(p, ruleValue) {
     case 'ownText':
       // Element's own text, excluding children's text
       extracted = Array.from(el.childNodes)
-        .filter(n => n.nodeType === Node.TEXT_NODE)
-        .map(n => n.textContent)
+        .filter((n) => n.nodeType === Node.TEXT_NODE)
+        .map((n) => n.textContent)
         .join('');
       break;
     case 'textNodes':
       // Direct text child nodes, joined with newline
       extracted = Array.from(el.childNodes)
-        .filter(n => n.nodeType === Node.TEXT_NODE)
-        .map(n => n.textContent.trim())
+        .filter((n) => n.nodeType === Node.TEXT_NODE)
+        .map((n) => n.textContent.trim())
         .filter(Boolean)
         .join('\n');
       break;
@@ -1203,11 +1354,17 @@ function filterPreviewsByIndex(previews, index, isListField, listRange) {
     }
 
     if (index.single !== undefined && index.single !== '') {
-      const i = parseInt(index.single, 10) - 1;
+      const itemIndex = parseSingleIndex(index.single);
+      if (itemIndex === null) return isGrouped ? groups.flat() : groups;
+
       if (isGrouped) {
         const placeholder = { text: '', html: '' };
-        return groups.map(group => (i >= 0 && i < group.length) ? group[i] : placeholder);
+        return groups.map((group) => {
+          const i = resolveArrayIndex(itemIndex, group.length);
+          return i >= 0 && i < group.length ? group[i] : placeholder;
+        });
       }
+      const i = resolveArrayIndex(itemIndex, groups.length);
       if (i >= 0 && i < groups.length) {
         return [groups[i]];
       }
@@ -1290,9 +1447,9 @@ function handleFieldBlur(e) {
 
   // Set rawSelector and bookListSelector for preview display
   const previewSelector = resolvePreviewSelector(value);
-  fieldData.rawSelector = previewSelector || value;
-  const listFields = ['bookList', 'chapterList'];
-  if (listFields.includes(field.key)) {
+  const previewRule = resolveTextPreviewRule(value);
+  fieldData.rawSelector = previewRule || previewSelector || value;
+  if (isListFieldKey(field.key)) {
     rule.bookListSelector = previewSelector || value;
   }
 
@@ -1301,25 +1458,7 @@ function handleFieldBlur(e) {
   updateStepIndicator();
   renderFields();
 
-  // Async preview query
-  if (previewSelector && !value.startsWith('<js>')) {
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (!tabs[0]) return;
-      chrome.tabs.sendMessage(tabs[0].id, {
-        action: 'previewSelector',
-        selector: previewSelector,
-      }, (response) => {
-        if (chrome.runtime.lastError || !response) return;
-        const r = getRuleState();
-        const fd = r.fields[field.key];
-          if (fd) {
-            fd.previews = response.previews || [];
-            saveState();
-            renderFields();
-          }
-      });
-    });
-  }
+  requestFieldPreview(field.key, value, previewSelector);
 }
 
 function goToNextStep() {
@@ -1362,8 +1501,7 @@ function updateNavButtons() {
   const fields = getFields();
   const rule = getRuleState();
   document.getElementById('prevBtn').disabled = rule.currentStep === 0;
-  document.getElementById('nextBtn').textContent =
-    rule.currentStep === fields.length ? '完成' : '下一步';
+  document.getElementById('nextBtn').textContent = rule.currentStep === fields.length ? '完成' : '下一步';
 }
 
 function renderFieldStatusSummary() {
@@ -1372,25 +1510,20 @@ function renderFieldStatusSummary() {
 
   const fields = getFields();
   const rule = getRuleState();
-  const summary = fields.map((f, index) => {
-    const fieldState = rule.fieldStates[f.key] || 'pending';
-    let stateIcon = {
-      pending: '○',
-      picking: '◐',
-      selected: '●',
-      skipped: '⊘',
-    }[fieldState];
-
-    const activeClass = index === rule.currentStep ? ' active' : '';
-    return `<span class="status-item${activeClass}" data-field="${f.key}" data-step-index="${index}">${stateIcon} ${f.label}</span>`;
-  }).join(' | ');
+  const summary = fields
+    .map((f, index) => {
+      const fieldState = rule.fieldStates[f.key] || 'pending';
+      const activeClass = index === rule.currentStep ? ' active' : '';
+      return `<span class="status-item status-item--${fieldState}${activeClass}" data-field="${f.key}" data-step-index="${index}">${f.label}</span>`;
+    })
+    .join('');
 
   const summaryActiveClass = rule.currentStep === fields.length ? ' active' : '';
-  const summaryHtml = `<span class="status-item${summaryActiveClass}" data-step-index="${fields.length}">☰ 汇总</span>`;
+  const summaryHtml = `<span class="status-item status-item--summary${summaryActiveClass}" data-step-index="${fields.length}">汇总</span>`;
 
-  summaryContainer.innerHTML = summary + ' | ' + summaryHtml;
+  summaryContainer.innerHTML = summary + summaryHtml;
 
-  summaryContainer.querySelectorAll('.status-item').forEach(item => {
+  summaryContainer.querySelectorAll('.status-item').forEach((item) => {
     item.addEventListener('click', () => {
       const stepIndex = parseInt(item.dataset.stepIndex, 10);
       if (!Number.isNaN(stepIndex)) {
@@ -1463,8 +1596,8 @@ function bindEvents() {
     renderImportTree();
   });
   document.getElementById('importInvertBtn')?.addEventListener('click', () => {
-    IMPORT_CATEGORIES.forEach(cat => {
-      cat.items.forEach(item => {
+    IMPORT_CATEGORIES.forEach((cat) => {
+      cat.items.forEach((item) => {
         const key = buildSelectionKey(cat.key, item.key);
         importSelection[key] = !importSelection[key];
       });
@@ -1594,7 +1727,7 @@ function handleCheckUpdate() {
   statusEl.textContent = '';
 
   getLatestVersionWithFallback()
-    .then(latest => {
+    .then((latest) => {
       latestEl.textContent = latest;
       const compareResult = compareVersions(latest, currentVersion);
 
@@ -1636,9 +1769,7 @@ async function fetchLatestTagVersion(url, fieldName) {
   const data = await res.json();
   if (!Array.isArray(data) || data.length === 0) throw new Error('No tags found');
 
-  const versions = data
-    .map(item => normalizeTagVersion(item?.[fieldName]))
-    .filter(Boolean);
+  const versions = data.map((item) => normalizeTagVersion(item?.[fieldName])).filter(Boolean);
 
   if (!versions.length) throw new Error('No valid semver tag found');
 
@@ -1655,8 +1786,12 @@ function normalizeTagVersion(tagName) {
 }
 
 function compareVersions(a, b) {
-  const pa = String(a).split('.').map(n => parseInt(n, 10) || 0);
-  const pb = String(b).split('.').map(n => parseInt(n, 10) || 0);
+  const pa = String(a)
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+  const pb = String(b)
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
   const length = Math.max(pa.length, pb.length);
 
   for (let i = 0; i < length; i += 1) {
@@ -1739,16 +1874,6 @@ function handleNext() {
     return;
   }
 
-  const field = fields[rule.currentStep];
-  const fieldState = rule.fieldStates[field.key];
-
-  if (field.required) {
-    if (!fieldState || fieldState === 'pending' || fieldState === 'skipped') {
-      showToast(`请完成必填字段"${field.label}"，或者点击输入框下的跳过按钮`, 'warning');
-      return;
-    }
-  }
-
   goToNextStep();
 }
 
@@ -1771,12 +1896,14 @@ function handleExport() {
 }
 
 function generateJson() {
-  const exploreResult = typeof window.getExploreJsonString === 'function'
-    ? window.getExploreJsonString()
-    : (state.exploreUrl || '');
-  const exploreUrlValue = typeof exploreResult === 'string'
-    ? exploreResult
-    : (exploreResult.length > 0 ? JSON.stringify(exploreResult, null, 2) : '');
+  const exploreResult =
+    typeof window.getExploreJsonString === 'function' ? window.getExploreJsonString() : state.exploreUrl || '';
+  const exploreUrlValue =
+    typeof exploreResult === 'string'
+      ? exploreResult
+      : exploreResult.length > 0
+        ? JSON.stringify(exploreResult, null, 2)
+        : '';
 
   const result = {
     ruleSearch: buildRuleSection('search'),
@@ -1789,17 +1916,16 @@ function generateJson() {
     bookUrlPattern: (state.bookUrlPattern || '').trim(),
     bookSourceName: (state.bookSourceName || '').trim(),
     searchUrl: state.searchUrl || '',
-    exploreUrl: exploreUrlValue,
+    exploreUrl: exploreUrlValue
   };
 
   const items = Array.isArray(state.headerItems) ? state.headerItems : [];
-  const hasMobileUA = items.some(item =>
-    (item?.key || '').trim() === 'User-Agent' &&
-    (item?.value || '').includes('java.getWebViewUA()')
+  const hasMobileUA = items.some(
+    (item) => (item?.key || '').trim() === 'User-Agent' && (item?.value || '').includes('java.getWebViewUA()')
   );
   if (hasMobileUA) {
     const pairs = [];
-    items.forEach(item => {
+    items.forEach((item) => {
       const key = (item?.key || '').trim();
       const value = (item?.value || '').trim();
       if (!key || !value) return;
@@ -1812,17 +1938,17 @@ function generateJson() {
     result.header = `@js:\nJSON.stringify({\n${pairs.join(',\n')}\n})`;
   } else {
     const header = {};
-    items.forEach(item => {
+    items.forEach((item) => {
       const key = (item?.key || '').trim();
       const value = (item?.value || '').trim();
       if (key && value) {
         header[key] = value;
       }
     });
-    result.header = Object.keys(header).length > 0 ? header : "";
+    result.header = Object.keys(header).length > 0 ? header : '';
   }
-  result.loginCheckJs = state.loginCheckJs?.trim() || "";
-  result.bookSourceComment = state.bookSourceComment?.trim() || "";
+  result.loginCheckJs = state.loginCheckJs?.trim() || '';
+  result.bookSourceComment = state.bookSourceComment?.trim() || '';
 
   return result;
 }
@@ -1839,14 +1965,14 @@ function applyWebView(rule) {
     if (catchIdx !== -1) {
       const tryPart = rule.substring(0, catchIdx);
       const catchPart = rule.substring(catchIdx);
-      const modified = tryPart.replace(/return\s+([^;]+);/g, "return $1 + ',{\"webView\":true}';");
+      const modified = tryPart.replace(/return\s+([^;]+);/g, 'return $1 + \',{"webView":true}\';');
       return modified + catchPart;
     }
     // Fallback: no catch block found, replace all returns
-    return rule.replace(/return\s+([^;]+);/g, "return $1 + ',{\"webView\":true}';");
+    return rule.replace(/return\s+([^;]+);/g, 'return $1 + \',{"webView":true}\';');
   } else {
     // Pure selector: append @js suffix
-    return rule + "@js:result+',{\"webView\":true}'";
+    return rule + '@js:result+\',{"webView":true}\'';
   }
 }
 
@@ -1873,7 +1999,7 @@ function buildRuleSection(type) {
   const fields = RULE_TYPES[type].fields;
   const section = {};
 
-  fields.forEach(field => {
+  fields.forEach((field) => {
     const fieldData = rule.fields[field.key];
     if (fieldData && fieldData.value) {
       let value = fieldData.value;
@@ -1884,17 +2010,20 @@ function buildRuleSection(type) {
     }
   });
 
-  return Object.keys(section).length > 0 ? section : "";
+  return Object.keys(section).length > 0 ? section : '';
 }
 
 function handleCopy() {
   const textarea = document.getElementById('jsonOutput');
-  navigator.clipboard.writeText(textarea.value).then(() => {
-    showToast('已复制到剪贴板', 'info');
-  }).catch(() => {
-    textarea.select();
-    document.execCommand('copy');
-  });
+  navigator.clipboard
+    .writeText(textarea.value)
+    .then(() => {
+      showToast('已复制到剪贴板', 'info');
+    })
+    .catch(() => {
+      textarea.select();
+      document.execCommand('copy');
+    });
 }
 
 function handleDownload() {
@@ -1913,8 +2042,8 @@ function handleDownload() {
 //    Import JSON Config
 // ============================================
 
-let importSelection = null;      // Current import selection (map of key -> boolean)
-let parsedImportJson = null;    // Successfully parsed import JSON
+let importSelection = null; // Current import selection (map of key -> boolean)
+let parsedImportJson = null; // Successfully parsed import JSON
 
 function openImportModal() {
   const modal = document.getElementById('importModal');
@@ -1997,7 +2126,7 @@ function handleImportFileSelect() {
   if (!file) return;
 
   const reader = new FileReader();
-  reader.onload = function () {
+  reader.onload = () => {
     const jsonTextarea = document.getElementById('importJsonTextarea');
     jsonTextarea.value = reader.result;
     autoResizeTextarea(jsonTextarea);
@@ -2021,29 +2150,38 @@ function renderImportTree() {
 
   let html = '';
 
-  IMPORT_CATEGORIES.forEach(cat => {
+  IMPORT_CATEGORIES.forEach((cat) => {
     // Count selected children
     const total = cat.items.length;
-    const selected = cat.items.filter(item => importSelection[buildSelectionKey(cat.key, item.key)]).length;
+    const selected = cat.items.filter((item) => importSelection[buildSelectionKey(cat.key, item.key)]).length;
     const allSelected = selected === total;
 
     html += '<div class="import-tree-category">';
     html += '<label class="import-tree-parent">';
-    html += '<input type="checkbox" class="import-cat-check" '
-      + 'data-cat="' + cat.key + '"'
-      + (allSelected ? ' checked' : '')
-      + '>';
+    html +=
+      '<input type="checkbox" class="import-cat-check" ' +
+      'data-cat="' +
+      cat.key +
+      '"' +
+      (allSelected ? ' checked' : '') +
+      '>';
     html += '<span class="import-cat-label">' + cat.label + '</span>';
     html += '</label>';
 
     html += '<div class="import-tree-children">';
-    cat.items.forEach(item => {
+    cat.items.forEach((item) => {
       const selKey = buildSelectionKey(cat.key, item.key);
       const checked = importSelection[selKey] ? ' checked' : '';
       html += '<label class="import-tree-child">';
-      html += '<input type="checkbox" class="import-item-check" '
-        + 'data-cat="' + cat.key + '" data-key="' + item.key + '"'
-        + checked + '>';
+      html +=
+        '<input type="checkbox" class="import-item-check" ' +
+        'data-cat="' +
+        cat.key +
+        '" data-key="' +
+        item.key +
+        '"' +
+        checked +
+        '>';
       html += '<span>' + item.label + '</span>';
       html += '</label>';
     });
@@ -2054,25 +2192,25 @@ function renderImportTree() {
   container.innerHTML = html;
 
   // Set indeterminate state on category checkboxes with partial selection
-  container.querySelectorAll('.import-cat-check').forEach(cb => {
+  container.querySelectorAll('.import-cat-check').forEach((cb) => {
     const catKey = cb.dataset.cat;
-    const cat = IMPORT_CATEGORIES.find(c => c.key === catKey);
+    const cat = IMPORT_CATEGORIES.find((c) => c.key === catKey);
     if (cat) {
       const total = cat.items.length;
-      const selected = cat.items.filter(item => importSelection[buildSelectionKey(catKey, item.key)]).length;
+      const selected = cat.items.filter((item) => importSelection[buildSelectionKey(catKey, item.key)]).length;
       cb.indeterminate = selected > 0 && selected < total;
     }
   });
 
   // Bind category checkbox events
-  container.querySelectorAll('.import-cat-check').forEach(cb => {
+  container.querySelectorAll('.import-cat-check').forEach((cb) => {
     cb.addEventListener('change', function () {
       const catKey = this.dataset.cat;
       const checked = this.checked;
       // Set all child items
-      const cat = IMPORT_CATEGORIES.find(c => c.key === catKey);
+      const cat = IMPORT_CATEGORIES.find((c) => c.key === catKey);
       if (cat) {
-        cat.items.forEach(item => {
+        cat.items.forEach((item) => {
           importSelection[buildSelectionKey(catKey, item.key)] = checked;
         });
       }
@@ -2080,12 +2218,14 @@ function renderImportTree() {
 
       // Update child checkboxes visually
       const children = container.querySelectorAll('.import-item-check[data-cat="' + catKey + '"]');
-      children.forEach(child => { child.checked = checked; });
+      children.forEach((child) => {
+        child.checked = checked;
+      });
     });
   });
 
   // Bind item checkbox events
-  container.querySelectorAll('.import-item-check').forEach(cb => {
+  container.querySelectorAll('.import-item-check').forEach((cb) => {
     cb.addEventListener('change', function () {
       const catKey = this.dataset.cat;
       const itemKey = this.dataset.key;
@@ -2102,11 +2242,11 @@ function updateParentCheckbox(container, catKey) {
   const parentCb = container.querySelector('.import-cat-check[data-cat="' + catKey + '"]');
   if (!parentCb) return;
 
-  const cat = IMPORT_CATEGORIES.find(c => c.key === catKey);
+  const cat = IMPORT_CATEGORIES.find((c) => c.key === catKey);
   if (!cat) return;
 
   const total = cat.items.length;
-  const selected = cat.items.filter(item => importSelection[buildSelectionKey(catKey, item.key)]).length;
+  const selected = cat.items.filter((item) => importSelection[buildSelectionKey(catKey, item.key)]).length;
 
   parentCb.checked = selected === total;
   parentCb.indeterminate = selected > 0 && selected < total;
@@ -2170,13 +2310,31 @@ function syncDomFromState() {
   const patternEl = document.getElementById('bookUrlPattern');
   const searchEl = document.getElementById('searchUrlTemplate');
 
-  if (nameEl) { nameEl.value = state.bookSourceName || ''; autoResizeTextarea(nameEl); }
-  if (urlEl) { urlEl.value = state.bookSourceUrl || ''; autoResizeTextarea(urlEl); }
-  if (commentEl) { commentEl.value = state.bookSourceComment || ''; autoResizeTextarea(commentEl); }
-  if (loginEl) { loginEl.value = state.loginCheckJs || ''; autoResizeTextarea(loginEl); }
+  if (nameEl) {
+    nameEl.value = state.bookSourceName || '';
+    autoResizeTextarea(nameEl);
+  }
+  if (urlEl) {
+    urlEl.value = state.bookSourceUrl || '';
+    autoResizeTextarea(urlEl);
+  }
+  if (commentEl) {
+    commentEl.value = state.bookSourceComment || '';
+    autoResizeTextarea(commentEl);
+  }
+  if (loginEl) {
+    loginEl.value = state.loginCheckJs || '';
+    autoResizeTextarea(loginEl);
+  }
   if (typeEl) typeEl.value = String(state.bookSourceType || 0);
-  if (patternEl) { patternEl.value = state.bookUrlPattern || ''; autoResizeTextarea(patternEl); }
-  if (searchEl) { searchEl.value = state.searchUrl || ''; autoResizeTextarea(searchEl); }
+  if (patternEl) {
+    patternEl.value = state.bookUrlPattern || '';
+    autoResizeTextarea(patternEl);
+  }
+  if (searchEl) {
+    searchEl.value = state.searchUrl || '';
+    autoResizeTextarea(searchEl);
+  }
 }
 
 function closeModal() {
@@ -2227,7 +2385,7 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
-window.togglePreviews = function(header) {
+window.togglePreviews = (header) => {
   const list = header.nextElementSibling;
   const toggle = header.querySelector('.preview-toggle');
   if (list.classList.contains('hidden')) {
@@ -2253,80 +2411,20 @@ function buildAtSelector(sel, key, tag, listItemTag) {
 }
 
 function toLegadoRule(selector, fieldKey, fieldData, tagName, listItemTag) {
-  const listFields = ['bookList', 'chapterList'];
-  const isListField = listFields.includes(fieldKey);
-
-  // Get index info
-  const hasListIndex = fieldData?.listIndex?.start || fieldData?.listIndex?.end;
-  const hasSingleIndex = fieldData?.listIndex?.single !== undefined && fieldData?.listIndex?.single !== '';
-  const hasIndex = isListField ? hasListIndex : hasSingleIndex;
-
-  // No index: return selector with @ extraction suffix
-  if (!hasIndex) {
-    if (isListField) {
-      return selector;
-    }
-    return buildAtSelector(selector, fieldKey, tagName, listItemTag);
-  }
-
-  // Has index: generate JS code
-  const startVal = fieldData.listIndex.start ? parseInt(fieldData.listIndex.start, 10) : 0;
-  const endVal = fieldData.listIndex.end ? parseInt(fieldData.listIndex.end, 10) : 0;
-  const singleVal = fieldData.listIndex.single ? parseInt(fieldData.listIndex.single, 10) : 0;
-
-  // Validate parse result
-  if (isNaN(startVal) || isNaN(endVal) || isNaN(singleVal)) {
-    return selector; // Fallback to pure selector on invalid input
-  }
-
-  if (isListField) {
-    return selector;
-  }
-
-  // Non-list field with index
-  const index = singleVal > 0 ? singleVal - 1 : singleVal;
-
-  // If index is 0 (default), no need to generate JS - return selector with @ suffix
-  if (index === 0) {
-    return buildAtSelector(selector, fieldKey, tagName, listItemTag);
-  }
-
-  if (fieldData.useJsIndex) {
-    let returnExpr;
-    const linkFields = ['bookUrl', 'chapterUrl', 'tocUrl', 'nextTocUrl', 'nextContentUrl'];
-    if (linkFields.includes(fieldKey)) {
-      if (listItemTag === 'a') {
-        returnExpr = `String(doc.select("a").get(${index}).attr("href"))`;
-        return buildJsRule(`    var doc = org.jsoup.Jsoup.parse(result);
-    return ${returnExpr};`);
-      }
-      const childSel = tagName === 'a' ? '' : ' a';
-      returnExpr = `String(list.select("${selector}${childSel}").get(${index}).attr("href"))`;
-    } else if (fieldKey === 'coverUrl') {
-      const childSel = tagName === 'img' ? '' : ' img';
-      returnExpr = `String(list.select("${selector}${childSel}").get(${index}).attr("src"))`;
-    } else {
-      returnExpr = `String(list.get(${index}).text())`;
-    }
-
-    return buildJsRule(`    var doc = org.jsoup.Jsoup.parse(result);
-    var list = doc.select("${selector}");
-    return ${returnExpr};`);
-  }
-
-  // Native index mode
-  if (listItemTag === 'a' && linkFields.includes(fieldKey)) {
-    return `a.${index}@href`;
-  }
-  const atPart = buildAtSelector('', fieldKey, tagName, listItemTag);
-  return `${selector}.${index}${atPart}`;
+  const isListField = isListFieldKey(fieldKey);
+  const nextFieldData = {
+    ...fieldData,
+    tagName: tagName || fieldData.tagName || '',
+    listItemTagName: listItemTag || fieldData.listItemTagName || ''
+  };
+  return buildIndexedRule(selector, fieldKey, nextFieldData, isListField);
 }
 
 function handleSelectorSelected(message) {
   const { selector, step, previews } = message;
 
   const fields = getFields();
-  const field = fields.find(f => f.key === step);
+  const field = fields.find((f) => f.key === step);
 
   if (!field) {
     console.error('Unknown field step:', step);
@@ -2343,12 +2441,11 @@ function handleSelectorSelected(message) {
     rawSelector: selector,
     tagName: message.tagName || '',
     listItemTagName: message.listItemTagName || '',
-    previews: previews || [],
+    previews: previews || []
   };
   rule.fieldStates[step] = 'selected';
 
-  const listFields = ['bookList', 'chapterList'];
-  if (listFields.includes(step)) {
+  if (isListFieldKey(step)) {
     rule.bookListSelector = selector;
   }
 
@@ -2441,7 +2538,8 @@ function updatePickerStatus(message) {
   const stepEl = document.getElementById('pickerStatusStep');
   const elementEl = document.getElementById('pickerStatusElement');
   if (stepEl) stepEl.textContent = message.step || '-';
-  if (elementEl) elementEl.textContent = message.elementInfo ? `${message.elementInfo} ${message.elementText || ''}` : '-';
+  if (elementEl)
+    elementEl.textContent = message.elementInfo ? `${message.elementInfo} ${message.elementText || ''}` : '-';
 }
 
 /**
@@ -2450,11 +2548,7 @@ function updatePickerStatus(message) {
  * @param {string} type - Toast type: 'warning' | 'error' | 'info'
  */
 function showToast(message, type = 'warning') {
-  const colors = {
-    warning: '#faad14',
-    error: '#ff4d4f',
-    info: '#1890ff'
-  };
+  const colors = { warning: '#faad14', error: '#ff4d4f', info: '#1890ff' };
 
   let container = document.getElementById('popup-toast-container');
   if (!container) {
@@ -2585,7 +2679,7 @@ function showSearchCaptureForm(data) {
   bodyEl.value = data.body || '';
 
   const webViewEl = document.getElementById('searchWebView');
-  webViewEl.value = (data.webView === true || data.webView === 'true') ? 'true' : 'false';
+  webViewEl.value = data.webView === true || data.webView === 'true' ? 'true' : 'false';
 
   // Build complete Legado-format search URL
   const method = methodEl.value;
@@ -2699,14 +2793,14 @@ function handleSearchCaptured(message) {
     method: message.method,
     url: message.url,
     charset: message.charset,
-    body: message.body,
+    body: message.body
   });
   showSearchCaptureForm({
     method: message.method,
     url: message.url,
     charset: message.charset,
     body: message.body,
-    forms: message.forms,
+    forms: message.forms
   });
 }
 
@@ -2717,25 +2811,19 @@ function handleSearchCaptureForms(message) {
   if (searchCaptureReceived || searchCaptureCancelled) return;
 
   if (message.forms && message.forms.length > 0) {
-    const form = message.forms.find(f => f.hasSearchInput) || message.forms[0];
+    const form = message.forms.find((f) => f.hasSearchInput) || message.forms[0];
     if (form && form.action) {
       showSearchCaptureForm({
         method: form.method,
         url: form.action,
         charset: form.charset,
         body: '',
-        forms: message.forms,
+        forms: message.forms
       });
       return;
     }
   }
 
   // No forms found, show blank form
-  showSearchCaptureForm({
-    method: 'GET',
-    url: '',
-    charset: message.charset || 'utf-8',
-    body: '',
-    forms: [],
-  });
+  showSearchCaptureForm({ method: 'GET', url: '', charset: message.charset || 'utf-8', body: '', forms: [] });
 }
